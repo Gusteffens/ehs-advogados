@@ -4,10 +4,18 @@ import { Container } from "@/components/ui/container";
 import { SectionTitle } from "@/components/ui/section-title";
 import { buttonVariants } from "@/components/ui/button";
 import { TeamMemberCard } from "@/components/team/team-member-card";
+import type { UnifiedTeamMember } from "@/lib/data/team";
 import { SITE_CONFIG } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
-export function TeamSection() {
+interface TeamSectionProps {
+  members?: UnifiedTeamMember[];
+}
+
+export function TeamSection({ members }: TeamSectionProps) {
+  const displayMembers =
+    members && members.length > 0 ? members : SITE_CONFIG.team;
+
   return (
     <section className="py-24 lg:py-32 bg-ink relative overflow-hidden">
       {/* Subtle architectural hairlines & atmospheric depth */}
@@ -36,9 +44,9 @@ export function TeamSection() {
           light
         />
 
-        {/* Balanced centered flex-wrap grid for 5 lawyers (3 + 2 centered) */}
+        {/* Balanced centered flex-wrap grid for lawyers (3 + 2 centered) */}
         <div className="flex flex-wrap justify-center gap-6 lg:gap-8">
-          {SITE_CONFIG.team.map((member) => (
+          {displayMembers.map((member) => (
             <div
               key={member.slug}
               className="w-full md:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1.334rem)]"

@@ -7,6 +7,7 @@ import { TeamSection } from "@/components/sections/team-section";
 import { BlogCtaSection } from "@/components/sections/blog-cta-section";
 import { InstagramSection } from "@/components/sections/instagram-section";
 import { CtaSection } from "@/components/sections/cta-section";
+import { getUnifiedTeamMembers } from "@/lib/data/team";
 
 export const revalidate = 300;
 
@@ -16,13 +17,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Home() {
+export default async function Home() {
+  const teamMembers = await getUnifiedTeamMembers();
+
   return (
     <>
       <HeroSection />
       <AreasSection />
       <CredentialsSection />
-      <TeamSection />
+      <TeamSection members={teamMembers} />
       <Suspense fallback={<div className="min-h-[420px] bg-cream" />}>
         <BlogCtaSection />
       </Suspense>

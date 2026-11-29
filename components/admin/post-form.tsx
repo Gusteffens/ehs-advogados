@@ -31,7 +31,14 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TiptapEditor } from "@/components/admin/tiptap-editor";
+import {
+  TiptapEditor,
+  type TiptapEditorActions,
+} from "@/components/admin/tiptap-editor";
+import {
+  LiveTocCard,
+  type EditorHeading,
+} from "@/components/admin/editor/live-toc-card";
 import { CoverUploadZone } from "@/components/admin/cover-upload-zone";
 import { PostSeoPanel } from "@/components/admin/post-seo-panel";
 import { PostPreviewModal } from "@/components/admin/post-preview-modal";
@@ -200,9 +207,11 @@ export function PostForm({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [copiedWhatsApp, setCopiedWhatsApp] = useState(false);
+  const [headings, setHeadings] = useState<EditorHeading[]>([]);
   const [isPending, startTransition] = useTransition();
 
   const isSubmittingRef = useRef(false);
+  const editorActionsRef = useRef<TiptapEditorActions | null>(null);
 
   const isDirty = useMemo(() => {
     return (
@@ -862,6 +871,8 @@ export function PostForm({
               content={content}
               onChange={setContent}
               focusMode={focusMode}
+              onHeadingsChange={setHeadings}
+              editorActionsRef={editorActionsRef}
             />
           </div>
         </div>
@@ -963,6 +974,14 @@ export function PostForm({
               </div>
             )}
           </div>
+
+          {/* Live Clickable Table of Contents Outline */}
+          <LiveTocCard
+            headings={headings}
+            onSelectHeading={(heading) => {
+              editorActionsRef.current?.focusHeading(heading.pos);
+            }}
+          />
 
           {/* SEO, Taxonomy, Published Date & SERP Preview */}
           <PostSeoPanel

@@ -12,11 +12,16 @@ import {
   Trash2,
   UploadCloud,
   User as UserIcon,
+  Users,
   X,
 } from "lucide-react";
-import { updateMyAuthorProfile } from "@/app/actions/admin-authors";
+import {
+  updateMyAuthorProfile,
+  type TeamAuthorEntry,
+} from "@/app/actions/admin-authors";
 import type { AdminUserRow } from "@/app/actions/admin-users";
 import { AdminSecurityPanel } from "@/components/admin/admin-security-panel";
+import { TeamDirectoryPanel } from "@/components/admin/team-directory-panel";
 import { useToast } from "@/components/admin/toast-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +38,7 @@ const AVATAR_ACCEPT_ATTR = ACCEPTED_IMAGE_TYPES.join(",");
 
 interface AuthorProfileFormProps {
   initialAuthor: Author | null;
+  teamMembers: TeamAuthorEntry[];
   userDefaults: {
     userId: string;
     name: string | null;
@@ -46,10 +52,11 @@ interface AuthorProfileFormProps {
   };
 }
 
-type ProfileTab = "author" | "account";
+type ProfileTab = "author" | "team" | "account";
 
 export function AuthorProfileForm({
   initialAuthor,
+  teamMembers,
   userDefaults,
   securityData,
 }: AuthorProfileFormProps) {
@@ -213,14 +220,40 @@ export function AuthorProfileForm({
           aria-selected={activeTab === "author"}
           onClick={() => setActiveTab("author")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer",
             activeTab === "author"
               ? "bg-ink text-gold shadow-xs"
               : "text-forest-700 hover:bg-cream hover:text-ink"
           )}
         >
           <BookOpen className="h-4 w-4" />
-          Perfil de Autor no Blog
+          Meu Perfil de Autor
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "team"}
+          onClick={() => setActiveTab("team")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer",
+            activeTab === "team"
+              ? "bg-ink text-gold shadow-xs"
+              : "text-forest-700 hover:bg-cream hover:text-ink"
+          )}
+        >
+          <Users className="h-4 w-4" />
+          Equipe do Escritório
+          <span
+            className={cn(
+              "ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-mono",
+              activeTab === "team"
+                ? "bg-gold/20 text-gold"
+                : "bg-forest-100 text-forest-700"
+            )}
+          >
+            {teamMembers.length}
+          </span>
         </button>
 
         <button
@@ -229,7 +262,7 @@ export function AuthorProfileForm({
           aria-selected={activeTab === "account"}
           onClick={() => setActiveTab("account")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer",
             activeTab === "account"
               ? "bg-ink text-gold shadow-xs"
               : "text-forest-700 hover:bg-cream hover:text-ink"
@@ -552,6 +585,11 @@ export function AuthorProfileForm({
             </Button>
           </div>
         </form>
+      )}
+
+      {/* Unified Team Directory tab */}
+      {activeTab === "team" && (
+        <TeamDirectoryPanel initialMembers={teamMembers} />
       )}
 
       {/* Native Account & Security tab */}

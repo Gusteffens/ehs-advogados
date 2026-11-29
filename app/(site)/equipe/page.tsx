@@ -4,8 +4,11 @@ import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { buttonVariants } from "@/components/ui/button";
 import { TeamMemberCard } from "@/components/team/team-member-card";
+import { getUnifiedTeamMembers } from "@/lib/data/team";
 import { SITE_CONFIG } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
+
+export const revalidate = 300;
 
 const pageTitle = "Nossa Equipe";
 const pageDescription =
@@ -41,7 +44,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function EquipePage() {
+export default async function EquipePage() {
+  const teamMembers = await getUnifiedTeamMembers();
+
   return (
     <>
       {/* Hero */}
@@ -75,7 +80,7 @@ export default function EquipePage() {
       <section className="py-20 lg:py-28 bg-cream">
         <Container>
           <div className="flex flex-wrap justify-center gap-6 lg:gap-8">
-            {SITE_CONFIG.team.map((member) => (
+            {teamMembers.map((member) => (
               <div
                 key={member.slug}
                 className="w-full md:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1.334rem)]"

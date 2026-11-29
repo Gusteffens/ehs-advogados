@@ -1,9 +1,10 @@
 "use server";
 
+import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { SITE_CONFIG } from "@/lib/site-config";
+import { SITE_CONFIG, TEAM_IMAGES } from "@/lib/site-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getBlogActionRatelimit } from "@/lib/upstash";
 import type { Author } from "@/types/database";
@@ -257,6 +258,7 @@ export async function updateMyAuthorProfile(
     revalidatePath("/admin/perfil");
     revalidatePath("/blog");
     revalidatePath("/equipe");
+    revalidatePath("/");
 
     return { ok: true, author: updated };
   }
@@ -306,6 +308,312 @@ export async function updateMyAuthorProfile(
   revalidatePath("/admin/perfil");
   revalidatePath("/blog");
   revalidatePath("/equipe");
+  revalidatePath("/");
 
   return { ok: true, author: inserted };
+}
+
+export interface TeamAuthorEntry {
+  authorId: string | null;
+  slug: string;
+  full_name: string;
+  role: string;
+  oab: string;
+  bio: string;
+  specialties: string[];
+  avatar_url: string;
+  fallbackImage: string;
+  email: string;
+  isSitePartner: boolean;
+  inDatabase: boolean;
+}
+
+const INSTITUTIONAL_SLUGS = new Set(["escritorio-ehs"]);
+
+function normalizeNameForMatch(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^(dr\.?|dra\.?)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildFallbackTeamEntries(): TeamAuthorEntry[] {
+  return SITE_CONFIG.team.map((member) => ({
+    authorId: null,
+    slug: member.slug,
+    full_name: member.name,
+    role: member.role,
+    oab: member.oab,
+    bio: member.bio,
+    specialties: [...member.specialties],
+    avatar_url: "",
+    fallbackImage: TEAM_IMAGES[member.slug] || member.image,
+    email: member.email,
+    isSitePartner: true,
+    inDatabase: false,
+  }));
+}
+
+export async function listAllTeamAuthors(): Promise<TeamAuthorEntry[]> {
+  await requireAdmin();
+
+  let dbAuthors: Author[] = [];
+  try {
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from("authors")
+      .select("*")
+      .order("full_name", { ascending: true });
+
+    if (error || !data) {
+      return buildFallbackTeamEntries();
+    }
+
+    dbAuthors = data as Author[];
+  } catch {
+    return buildFallbackTeamEntries();
+  }
+
+  const matchedIds = new Set<string>();
+
+  const siteEntries: TeamAuthorEntry[] = SITE_CONFIG.team.map((member) => {
+    const normalizedMemberName = normalizeNameForMatch(member.name);
+    const match =
+      dbAuthors.find(
+        (row) => row.slug.trim().toLowerCase() === member.slug.toLowerCase()
+      ) ??
+      dbAuthors.find(
+        (row) => normalizeNameForMatch(row.full_name) === normalizedMemberName
+      );
+
+    if (match) {
+      matchedIds.add(match.id);
+    }
+
+    const dbSpecialties = (match?.specialties ?? [])
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    return {
+      authorId: match?.id ?? null,
+      slug: match?.slug?.trim() || member.slug,
+      full_name: match?.full_name?.trim() || member.name,
+      role: member.role,
+      oab: match?.oab?.trim() || member.oab,
+      bio: match?.bio?.trim() || member.bio,
+      specialties:
+        dbSpecialties.length > 0 ? dbSpecialties : [...member.specialties],
+      avatar_url: match?.avatar_url?.trim() || "",
+      fallbackImage: TEAM_IMAGES[member.slug] || member.image,
+      email: member.email,
+      isSitePartner: true,
+      inDatabase: Boolean(match),
+    };
+  });
+
+  const extraEntries: TeamAuthorEntry[] = dbAuthors
+    .filter(
+      (row) =>
+        !matchedIds.has(row.id) &&
+        !INSTITUTIONAL_SLUGS.has(row.slug.trim().toLowerCase())
+    )
+    .map((row) => ({
+      authorId: row.id,
+      slug: row.slug,
+      full_name: row.full_name,
+      role: "Advogado(a)",
+      oab: row.oab?.trim() || "",
+      bio: row.bio?.trim() || "",
+      specialties: (row.specialties ?? []).map((s) => s.trim()).filter(Boolean),
+      avatar_url: row.avatar_url?.trim() || "",
+      fallbackImage: TEAM_IMAGES[row.slug] || "/images/logo-ehs-monogram.png",
+      email: SITE_CONFIG.contact.email,
+      isSitePartner: false,
+      inDatabase: true,
+    }));
+
+  return [...siteEntries, ...extraEntries];
+}
+
+const upsertTeamAuthorSchema = z.object({
+  authorId: z.string().trim().max(120).optional().or(z.literal("")),
+  slug: z
+    .string()
+    .trim()
+    .min(2, "Informe um slug válido (mínimo 2 caracteres).")
+    .max(80, "Slug muito longo."),
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Informe o nome completo (mínimo 2 caracteres).")
+    .max(120, "Nome muito longo."),
+  oab: z
+    .string()
+    .trim()
+    .max(80, "Registro OAB muito longo.")
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+  bio: z
+    .string()
+    .trim()
+    .max(1500, "Biografia deve ter no máximo 1500 caracteres.")
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+  specialties: z
+    .array(z.string().trim().min(1).max(60))
+    .max(12, "Informe no máximo 12 especialidades.")
+    .optional(),
+  avatar_url: z
+    .string()
+    .trim()
+    .max(500, "URL do avatar muito longa.")
+    .refine(
+      (val) =>
+        val === "" ||
+        val.startsWith("/") ||
+        val.startsWith("https://") ||
+        val.startsWith("http://"),
+      "Informe uma URL válida (https://...) ou caminho local (/images/...)."
+    )
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+});
+
+export interface UpsertTeamAuthorInput {
+  authorId?: string;
+  slug: string;
+  full_name: string;
+  oab?: string | null;
+  bio?: string | null;
+  specialties?: string[];
+  avatar_url?: string | null;
+}
+
+export async function upsertTeamAuthorProfile(
+  rawInput: UpsertTeamAuthorInput
+): Promise<UpdateAuthorProfileResult> {
+  const session = await requireAdmin();
+
+  const ratelimit = getBlogActionRatelimit();
+  if (ratelimit) {
+    try {
+      const { success } = await ratelimit.limit(
+        `team-author-upsert:${session.userId}`
+      );
+      if (!success) {
+        return {
+          ok: false,
+          error:
+            "Muitas atualizações em sequência. Aguarde alguns segundos e tente novamente.",
+        };
+      }
+    } catch (err) {
+      console.error("Falha ao verificar rate limit de equipe:", err);
+    }
+  }
+
+  const parsed = upsertTeamAuthorSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message || "Dados inválidos.",
+    };
+  }
+
+  const { authorId, full_name, oab, bio, specialties, avatar_url } = parsed.data;
+  const normalizedSlug = slugifyName(parsed.data.slug);
+  if (!normalizedSlug || normalizedSlug.length < 2) {
+    return { ok: false, error: "Informe um identificador (slug) válido." };
+  }
+
+  const cleanedSpecialties = (specialties ?? [])
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const payload = {
+    full_name,
+    oab: oab?.trim() || null,
+    bio: bio?.trim() || null,
+    specialties: cleanedSpecialties.length > 0 ? cleanedSpecialties : null,
+    avatar_url: avatar_url?.trim() || null,
+  };
+
+  const supabase = createAdminClient();
+
+  try {
+    let targetId = authorId?.trim() || null;
+
+    if (!targetId) {
+      const { data: existingBySlug } = await supabase
+        .from("authors")
+        .select("id")
+        .eq("slug", normalizedSlug)
+        .maybeSingle();
+
+      if (existingBySlug?.id) {
+        targetId = existingBySlug.id;
+      }
+    }
+
+    if (targetId) {
+      const { data: updated, error: updateError } = await supabase
+        .from("authors")
+        .update(payload)
+        .eq("id", targetId)
+        .select("*")
+        .single();
+
+      if (updateError || !updated) {
+        console.error("Failed to update team author:", updateError?.message);
+        return {
+          ok: false,
+          error: "Não foi possível salvar as alterações deste integrante.",
+        };
+      }
+
+      revalidatePath("/equipe");
+      revalidatePath("/");
+      revalidatePath("/blog");
+      revalidatePath("/admin/perfil");
+
+      return { ok: true, author: updated as Author };
+    }
+
+    const { data: inserted, error: insertError } = await supabase
+      .from("authors")
+      .insert({
+        id: crypto.randomUUID(),
+        slug: normalizedSlug,
+        ...payload,
+      })
+      .select("*")
+      .single();
+
+    if (insertError || !inserted) {
+      console.error("Failed to insert team author:", insertError?.message);
+      return {
+        ok: false,
+        error: "Não foi possível cadastrar este integrante no banco de dados.",
+      };
+    }
+
+    revalidatePath("/equipe");
+    revalidatePath("/");
+    revalidatePath("/blog");
+    revalidatePath("/admin/perfil");
+
+    return { ok: true, author: inserted as Author };
+  } catch (err) {
+    console.error("Unexpected error upserting team author:", err);
+    return {
+      ok: false,
+      error: "Erro inesperado ao salvar integrante da equipe.",
+    };
+  }
 }
