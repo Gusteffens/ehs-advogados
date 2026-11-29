@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 
@@ -11,11 +11,17 @@ interface UnsavedChangesGuardProps {
 export function UnsavedChangesGuard({ isDirty }: UnsavedChangesGuardProps) {
   const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [isNavigating, startTransition] = useTransition();
+  const isDirtyRef = useRef(isDirty);
 
   useEffect(() => {
-    if (!isDirty) return;
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
 
+  useEffect(() => {
     const handleDocumentClick = (event: MouseEvent) => {
+      if (!isDirtyRef.current) return;
+
       if (
         event.defaultPrevented ||
         event.button !== 0 ||
@@ -64,20 +70,22 @@ export function UnsavedChangesGuard({ isDirty }: UnsavedChangesGuardProps) {
         return;
       }
 
+      const nextHref = `${destination.pathname}${destination.search}${destination.hash}`;
       event.preventDefault();
       event.stopPropagation();
-      setPendingHref(
-        `${destination.pathname}${destination.search}${destination.hash}`
-      );
+
+      // Prefetch target route immediately while the user reads the prompt
+      router.prefetch(nextHref);
+      setPendingHref(nextHref);
     };
 
     document.addEventListener("click", handleDocumentClick, true);
     return () => {
       document.removeEventListener("click", handleDocumentClick, true);
     };
-  }, [isDirty]);
+  }, [router]);
 
-  const isDialogOpen = isDirty && pendingHref !== null;
+  const isDialogOpen = (isDirty && pendingHref !== null) || isNavigating;
 
   return (
     <ConfirmDialog
@@ -86,15 +94,22 @@ export function UnsavedChangesGuard({ isDirty }: UnsavedChangesGuardProps) {
       title="Sair sem salvar alterações?"
       description="Você tem alterações não salvas neste artigo. Se sair agora, elas ficarão apenas no rascunho local do navegador."
       confirmLabel="Sair mesmo assim"
+      pendingLabel="Saindo..."
       cancelLabel="Continuar editando"
+      isPending={isNavigating}
       onConfirm={() => {
         const nextHref = pendingHref;
-        setPendingHref(null);
-        if (nextHref) {
+        if (!nextHref) return;
+        isDirtyRef.current = false;
+        startTransition(() => {
           router.push(nextHref);
+        });
+      }}
+      onCancel={() => {
+        if (!isNavigating) {
+          setPendingHref(null);
         }
       }}
-      onCancel={() => setPendingHref(null)}
     />
   );
 }

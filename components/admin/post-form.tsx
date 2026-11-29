@@ -215,12 +215,16 @@ export function PostForm({
   const editorActionsRef = useRef<TiptapEditorActions | null>(null);
 
   const isDirty = useMemo(() => {
+    const normalizeEmptyHtml = (val: string) => {
+      const trimmed = val.trim();
+      return trimmed === "<p></p>" || trimmed === "<p><br></p>" ? "" : trimmed;
+    };
     return (
       title !== savedSnapshot.title ||
       slug !== savedSnapshot.slug ||
       category !== savedSnapshot.category ||
       excerpt !== savedSnapshot.excerpt ||
-      content !== savedSnapshot.content ||
+      normalizeEmptyHtml(content) !== normalizeEmptyHtml(savedSnapshot.content) ||
       status !== savedSnapshot.status ||
       authorId !== savedSnapshot.authorId ||
       coverUrl !== savedSnapshot.coverUrl ||
