@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getPublishedPostSlugsForSitemap } from "@/lib/data/blog";
+import { getUnifiedTeamMembers } from "@/lib/data/team";
 import { SITE_CONFIG } from "@/lib/site-config";
 
 export const revalidate = 3600;
@@ -27,7 +28,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/termos-de-uso`, lastModified: staticLastModified, priority: 0.3, changeFrequency: "yearly" },
   ];
 
-  const posts = await getPublishedPostSlugsForSitemap();
+  const [posts, teamMembers] = await Promise.all([
+    getPublishedPostSlugsForSitemap(),
+    getUnifiedTeamMembers(),
+  ]);
+
+  const teamPages: MetadataRoute.Sitemap = teamMembers.map((member) => ({
+    url: `${baseUrl}/equipe/${member.slug}`,
+    lastModified: staticLastModified,
+    priority: 0.7,
+    changeFrequency: "monthly" as const,
+  }));
+
   const postPages: MetadataRoute.Sitemap = posts.map((post) => {
     const lastModifiedSource = post.updated_at ?? post.published_at;
 
@@ -41,5 +53,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
-  return [...staticPages, ...postPages];
+  return [...staticPages, ...teamPages, ...postPages];
 }

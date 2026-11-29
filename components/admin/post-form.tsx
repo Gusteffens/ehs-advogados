@@ -43,6 +43,7 @@ import { CoverUploadZone } from "@/components/admin/cover-upload-zone";
 import { PostSeoPanel } from "@/components/admin/post-seo-panel";
 import { PostPreviewModal } from "@/components/admin/post-preview-modal";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { UnsavedChangesGuard } from "@/components/admin/unsaved-changes-guard";
 import { useToast } from "@/components/admin/toast-provider";
 import { createPost, deletePost, updatePost } from "@/app/actions/blog";
 import { TEAM_IMAGES } from "@/lib/site-config";
@@ -466,6 +467,21 @@ export function PostForm({
             // CRITICAL: Clear localStorage draft ONLY after confirmed server save
             clearLocalDraft();
 
+            // Reset dirty state before intentional post-create redirect
+            setStatus(targetStatus);
+            setSavedSnapshot({
+              title,
+              slug,
+              category,
+              excerpt,
+              content,
+              status: targetStatus,
+              authorId,
+              coverUrl,
+              publishedAtLocal,
+              tagsKey: tags.join("|"),
+            });
+
             toast.success(
               targetStatus === "published"
                 ? "Artigo publicado!"
@@ -540,6 +556,18 @@ export function PostForm({
         }
 
         clearLocalDraft();
+        setSavedSnapshot({
+          title,
+          slug,
+          category,
+          excerpt,
+          content,
+          status,
+          authorId,
+          coverUrl,
+          publishedAtLocal,
+          tagsKey: tags.join("|"),
+        });
         toast.success("Artigo excluído", `"${initialPost.title}" foi removido.`);
         router.push("/admin/posts");
       } catch (error: unknown) {
@@ -1109,6 +1137,7 @@ export function PostForm({
           }}
         />
       )}
+      <UnsavedChangesGuard isDirty={isDirty && pendingAction === null} />
     </div>
   );
 }

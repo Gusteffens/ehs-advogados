@@ -4,6 +4,7 @@ import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Calendar,
   ChevronRight,
@@ -17,6 +18,7 @@ import {
   getPublishedBlogSlugs,
   getRelatedBlogPosts,
 } from "@/lib/data/blog";
+import { getUnifiedTeamMemberBySlug } from "@/lib/data/team";
 import { PostViewTracker } from "@/components/blog/post-view-tracker";
 import { ReadingProgress } from "@/components/blog/reading-progress";
 import { TableOfContents } from "@/components/blog/table-of-contents";
@@ -170,10 +172,18 @@ export default async function ArticlePage({ params }: PageProps) {
     notFound();
   }
 
-  const [{ html: sanitizedHtml, headings }, relatedPosts] = await Promise.all([
-    Promise.resolve(processBlogHtmlWithToc(post.content ?? "")),
-    getRelatedBlogPosts(post.category_id ?? null, post.id, 3),
-  ]);
+  const author = post.authors as BlogAuthorSummary | null;
+  const authorName = author?.full_name ?? "Equipe EHS";
+  const authorSlug = author?.slug ?? null;
+
+  const [{ html: sanitizedHtml, headings }, relatedPosts, authorTeamMember] =
+    await Promise.all([
+      Promise.resolve(processBlogHtmlWithToc(post.content ?? "")),
+      getRelatedBlogPosts(post.category_id ?? null, post.id, 3),
+      authorSlug && authorSlug !== "escritorio-ehs"
+        ? getUnifiedTeamMemberBySlug(authorSlug)
+        : Promise.resolve(null),
+    ]);
 
   const publishedDate = post.published_at
     ? formatLongDate(post.published_at)
@@ -186,10 +196,12 @@ export default async function ArticlePage({ params }: PageProps) {
       TWENTY_FOUR_HOURS_MS;
   const updatedDate = showUpdatedAt ? formatLongDate(post.updated_at!) : null;
 
-  const author = post.authors as BlogAuthorSummary | null;
-  const authorName = author?.full_name ?? "Equipe EHS";
-  const authorSlug = author?.slug ?? null;
-  const authorPhoto = authorSlug ? (TEAM_IMAGES[authorSlug] ?? null) : null;
+  const authorProfileHref = authorTeamMember
+    ? `/equipe/${authorTeamMember.slug}`
+    : null;
+  const authorPhoto = authorSlug
+    ? (authorTeamMember?.photo ?? TEAM_IMAGES[authorSlug] ?? null)
+    : null;
   const authorPhotoFallback = "/images/logo-ehs-monogram.png";
 
   const category = post.categories as BlogCategorySummary | null;
@@ -213,6 +225,9 @@ export default async function ArticlePage({ params }: PageProps) {
     author: {
       "@type": "Person",
       name: author?.full_name ?? SITE_CONFIG.legalName,
+      ...(authorProfileHref && {
+        url: `${SITE_CONFIG.url}${authorProfileHref}`,
+      }),
     },
     publisher: {
       "@type": "Organization",
@@ -358,9 +373,18 @@ export default async function ArticlePage({ params }: PageProps) {
                   />
                 </div>
                 <div className="leading-tight">
-                  <span className="block text-cream text-sm font-semibold">
-                    {authorName}
-                  </span>
+                  {authorProfileHref ? (
+                    <Link
+                      href={authorProfileHref}
+                      className="block text-cream text-sm font-semibold hover:text-gold transition-colors no-underline"
+                    >
+                      {authorName}
+                    </Link>
+                  ) : (
+                    <span className="block text-cream text-sm font-semibold">
+                      {authorName}
+                    </span>
+                  )}
                   {author?.oab && (
                     <span className="block text-xs text-gold/85 mt-0.5">
                       {author.oab}
@@ -501,7 +525,16 @@ export default async function ArticlePage({ params }: PageProps) {
                   Escrito por
                 </p>
                 <h3 className="font-display text-xl font-bold text-cream mb-1">
-                  {authorName}
+                  {authorProfileHref ? (
+                    <Link
+                      href={authorProfileHref}
+                      className="hover:text-gold transition-colors no-underline"
+                    >
+                      {authorName}
+                    </Link>
+                  ) : (
+                    authorName
+                  )}
                 </h3>
                 {author?.oab && (
                   <p className="text-sm text-gold mb-3">{author.oab}</p>
@@ -522,6 +555,17 @@ export default async function ArticlePage({ params }: PageProps) {
                   <p className="text-cream/75 text-sm leading-relaxed">
                     {author.bio}
                   </p>
+                )}
+                {authorProfileHref && (
+                  <div className="mt-4">
+                    <Link
+                      href={authorProfileHref}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold hover:text-cream transition-colors no-underline group"
+                    >
+                      <span>Ver perfil</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  </div>
                 )}
               </div>
             </div>

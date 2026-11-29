@@ -28,7 +28,10 @@ import {
   FaqAccordion,
   type FaqAccordionItem,
 } from "@/components/landing/faq-accordion";
-import { LandingLeadForm } from "@/components/landing/landing-lead-form";
+import {
+  LandingLeadForm,
+  type TriageStepConfig,
+} from "@/components/landing/landing-lead-form";
 import { SITE_CONFIG } from "@/lib/site-config";
 import { getConsentState } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
@@ -51,14 +54,32 @@ const navLinks: readonly LandingNavLink[] = [
 
 const heroSignals = ["Negativa", "Redução", "Glosa", "Encerramento"] as const;
 
-const proagroStatusOptions = [
-  "Negado",
-  "Reduzido",
-  "Glosado",
-  "Encerrado",
-  "Em análise",
-  "Não sei informar",
-] as const;
+const proagroTriageSteps: readonly TriageStepConfig[] = [
+  {
+    id: "situacao",
+    question: "Qual é a situação do seu Proagro?",
+    helper: "Selecione a opção que melhor descreve o que aconteceu na sua operação.",
+    summaryLabel: "Situação do Proagro",
+    options: [
+      "Negativa de cobertura",
+      "Glosa / pagamento parcial",
+      "Demora excessiva na análise",
+      "Dúvida sobre perícia / documentação",
+    ],
+  },
+  {
+    id: "valor",
+    question: "Qual o valor aproximado envolvido?",
+    helper: "Essa informação ajuda nossa equipe a preparar a análise inicial do caso.",
+    summaryLabel: "Valor aproximado",
+    options: [
+      "Até R$ 100 mil",
+      "R$ 100 mil a R$ 300 mil",
+      "Acima de R$ 300 mil",
+      "Prefiro informar no atendimento",
+    ],
+  },
+];
 
 const documentItems = [
   {
@@ -776,16 +797,19 @@ export default function ProagroPageContent({ faqs }: ProagroPageContentProps) {
               <div className="lg:col-span-7">
                 <LandingLeadForm
                   sourcePage="/proagro"
-                  defaultSubject="Negado"
-                  subjectLabel="Situação do Proagro"
-                  subjectOptions={proagroStatusOptions}
+                  defaultSubject="Revisão do Proagro"
+                  triageSteps={proagroTriageSteps}
+                  triageSubjectPrefix="Proagro"
+                  triageStep3Title="Para finalizar, informe seus dados"
+                  triageStep3Helper="Registramos seu resumo com sigilo e abrimos o WhatsApp com as informações já preenchidas."
                   nameLabel="Nome completo"
                   namePlaceholder="Seu nome"
-                  phoneLabel="Telefone / WhatsApp"
+                  phoneLabel="WhatsApp / Telefone"
                   phonePlaceholder="(49) 99999-9999"
                   showEmailField
-                  messageLabel="Resumo do problema"
-                  messagePlaceholder="Ex.: perdi a lavoura por seca, o Proagro foi negado e recebi uma decisão do banco."
+                  messageLabel="Observações"
+                  messagePlaceholder="Ex.: cultura afetada, banco/cooperativa ou data aproximada da negativa."
+                  messageOptional
                   submitLabel="Enviar pelo WhatsApp"
                   submitVariant="primary"
                   trackingPlacement="proagro-whatsapp-form"

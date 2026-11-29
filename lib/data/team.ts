@@ -15,6 +15,22 @@ export interface UnifiedTeamMember extends TeamMemberConfig {
   deskPhoto: string;
 }
 
+export interface AuthorArticleSummary {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  cover_image_url: string | null;
+  reading_time_min: number | null;
+  published_at: string | null;
+  created_at: string;
+  category: {
+    name: string;
+    slug: string;
+    color_hex: string | null;
+  } | null;
+}
+
 interface RawAuthorRow {
   id: string;
   full_name: string;
@@ -23,6 +39,48 @@ interface RawAuthorRow {
   bio: string | null;
   specialties: string[] | null;
   avatar_url: string | null;
+}
+
+type RawRelation<T> = T | T[] | null | undefined;
+
+interface RawAuthorPostRow {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  cover_image_url: string | null;
+  reading_time_min: number | null;
+  published_at: string | null;
+  created_at: string;
+  categories?: RawRelation<{
+    name: string;
+    slug: string;
+    color_hex: string | null;
+  }>;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeRelation<T>(relation: RawRelation<T>): T | null {
+  if (Array.isArray(relation)) {
+    return relation[0] ?? null;
+  }
+  return relation ?? null;
+}
+
+function mapAuthorPost(row: RawAuthorPostRow): AuthorArticleSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    excerpt: row.excerpt,
+    cover_image_url: row.cover_image_url,
+    reading_time_min: row.reading_time_min,
+    published_at: row.published_at,
+    created_at: row.created_at,
+    category: normalizeRelation(row.categories),
+  };
 }
 
 const INSTITUTIONAL_SLUGS = new Set(["escritorio-ehs"]);
@@ -152,5 +210,78 @@ export const getUnifiedTeamMembers = cache(
       });
 
     return [...mergedSiteTeam, ...extraMembers];
+  }
+);
+
+export const getUnifiedTeamMemberBySlug = cache(
+  async (slug: string): Promise<UnifiedTeamMember | null> => {
+    const normalized = slug.trim().toLowerCase();
+    if (!normalized || INSTITUTIONAL_SLUGS.has(normalized)) {
+      return null;
+    }
+
+    const members = await getUnifiedTeamMembers();
+    return (
+      members.find(
+        (member) => member.slug.trim().toLowerCase() === normalized
+      ) ?? null
+    );
+  }
+);
+
+export const getPublishedPostsByAuthor = cache(
+  async (
+    authorId: string | null,
+    slug: string
+  ): Promise<AuthorArticleSummary[]> => {
+    const supabase = createPublicClient();
+    if (!supabase) {
+      return [];
+    }
+
+    const normalizedSlug = slug.trim().toLowerCase();
+    const nowIso = new Date().toISOString();
+    const publishedAtFilter = `published_at.is.null,published_at.lte.${nowIso}`;
+
+    const baseSelect =
+      "id, title, slug, excerpt, cover_image_url, reading_time_min, published_at, created_at, categories(name, slug, color_hex)";
+
+    try {
+      if (authorId && UUID_REGEX.test(authorId)) {
+        const { data, error } = await supabase
+          .from("posts")
+          .select(baseSelect)
+          .eq("status", "published")
+          .or(publishedAtFilter)
+          .eq("author_id", authorId)
+          .order("published_at", { ascending: false })
+          .limit(12);
+
+        if (!error && data && data.length > 0) {
+          return (data as unknown as RawAuthorPostRow[]).map(mapAuthorPost);
+        }
+      }
+
+      if (!normalizedSlug) {
+        return [];
+      }
+
+      const { data, error } = await supabase
+        .from("posts")
+        .select(`${baseSelect}, authors!inner(slug)`)
+        .eq("status", "published")
+        .or(publishedAtFilter)
+        .eq("authors.slug", normalizedSlug)
+        .order("published_at", { ascending: false })
+        .limit(12);
+
+      if (error || !data) {
+        return [];
+      }
+
+      return (data as unknown as RawAuthorPostRow[]).map(mapAuthorPost);
+    } catch {
+      return [];
+    }
   }
 );

@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { Mail, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Mail, MessageCircle } from "lucide-react";
 import { WhatsAppLink } from "@/components/tracking/whatsapp-link";
 import { SITE_CONFIG, type TeamMemberConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
@@ -42,8 +43,11 @@ export function TeamMemberCard({
         aria-hidden="true"
       />
 
-      {/* Portrait */}
-      <div className="relative w-full aspect-[3/4] shrink-0 overflow-hidden bg-ink">
+      {/* Portrait & name link */}
+      <Link
+        href={`/equipe/${member.slug}`}
+        className="block relative w-full aspect-[3/4] shrink-0 overflow-hidden bg-ink no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-inset"
+      >
         <Image
           src={photoSrc}
           alt={`${member.name} — ${member.role} especialista em ${member.specialties.join(", ")}`}
@@ -62,14 +66,14 @@ export function TeamMemberCard({
           <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-gold/90 mb-1">
             {member.role}
           </p>
-          <Heading className="font-display text-2xl font-bold text-cream leading-tight">
+          <Heading className="font-display text-2xl font-bold text-cream leading-tight group-hover:text-gold transition-colors">
             {member.name}
           </Heading>
           <p className="mt-1.5 font-mono text-xs tracking-wider text-cream/75">
             {member.oab}
           </p>
         </div>
-      </div>
+      </Link>
 
       {/* Editorial body */}
       <div className="flex flex-col flex-1 p-6 pt-4 bg-forest-900">
@@ -109,6 +113,17 @@ export function TeamMemberCard({
             ))}
           </ul>
         )}
+
+        {/* Subtle profile link */}
+        <div className="mb-4">
+          <Link
+            href={`/equipe/${member.slug}`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-cream/70 hover:text-gold transition-colors no-underline group/profile"
+          >
+            <span>Ver perfil</span>
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/profile:translate-x-0.5" />
+          </Link>
+        </div>
 
         {/* Direct actions */}
         <div className="mt-auto pt-4 border-t border-forest-600/40 flex items-center justify-between gap-3">

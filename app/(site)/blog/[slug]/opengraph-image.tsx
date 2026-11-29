@@ -19,13 +19,79 @@ function clampTitle(rawTitle: string, maxLength = 115): string {
   return `${sliced.slice(0, boundary).trimEnd()}…`;
 }
 
+type ImageResponseOptions = NonNullable<
+  ConstructorParameters<typeof ImageResponse>[1]
+>;
+
+async function loadGoogleFont(
+  family: string,
+  weight: 400 | 600 | 700
+): Promise<ArrayBuffer | null> {
+  try {
+    const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(
+      family
+    )}:wght@${weight}&display=swap`;
+    const cssResponse = await fetch(cssUrl, {
+      headers: {
+        // Request TrueType (.ttf) format supported by Satori (instead of woff2)
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_8; de-at) AppleWebKit/533.21.1 (KHTML, like Gecko) Version/5.0.5 Safari/533.21.1",
+      },
+      next: { revalidate: 86400 },
+    });
+    if (!cssResponse.ok) return null;
+
+    const css = await cssResponse.text();
+    const match = css.match(
+      /src:\s*url\(([^)]+)\)\s*format\(['"](?:truetype|opentype|woff)['"]\)/
+    );
+    const fontUrl = match?.[1]?.replace(/^['"]|['"]$/g, "");
+    if (!fontUrl) return null;
+
+    const fontResponse = await fetch(fontUrl, {
+      next: { revalidate: 86400 },
+    });
+    if (!fontResponse.ok) return null;
+
+    return await fontResponse.arrayBuffer();
+  } catch {
+    return null;
+  }
+}
+
 export default async function BlogPostOpenGraphImage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const post = await getPublishedBlogPostBySlug(slug);
+  const [post, unnaBold, mulishRegular, mulishSemiBold] = await Promise.all([
+    getPublishedBlogPostBySlug(slug),
+    loadGoogleFont("Unna", 700),
+    loadGoogleFont("Mulish", 400),
+    loadGoogleFont("Mulish", 600),
+  ]);
+
+  const fonts: NonNullable<ImageResponseOptions["fonts"]> = [];
+  if (unnaBold) {
+    fonts.push({ name: "Unna", data: unnaBold, weight: 700, style: "normal" });
+  }
+  if (mulishRegular) {
+    fonts.push({
+      name: "Mulish",
+      data: mulishRegular,
+      weight: 400,
+      style: "normal",
+    });
+  }
+  if (mulishSemiBold) {
+    fonts.push({
+      name: "Mulish",
+      data: mulishSemiBold,
+      weight: 600,
+      style: "normal",
+    });
+  }
 
   const title = clampTitle(post?.title ?? "Blog Jurídico");
   const categoryName = post?.categories?.name ?? "Artigo Jurídico";
@@ -46,7 +112,7 @@ export default async function BlogPostOpenGraphImage({
           background:
             "linear-gradient(135deg, #0D1812 0%, #1B2D1E 60%, #0D1812 100%)",
           color: "#EEEDE5",
-          fontFamily: "Georgia, serif",
+          fontFamily: "Unna",
           position: "relative",
         }}
       >
@@ -68,8 +134,8 @@ export default async function BlogPostOpenGraphImage({
               backgroundColor: "#E8D49A",
               color: "#0D1812",
               fontSize: "20px",
-              fontWeight: 700,
-              fontFamily: "sans-serif",
+              fontWeight: 600,
+              fontFamily: "Mulish",
               letterSpacing: "0.06em",
               textTransform: "uppercase",
             }}
@@ -80,8 +146,9 @@ export default async function BlogPostOpenGraphImage({
             style={{
               display: "flex",
               fontSize: "20px",
+              fontWeight: 600,
               color: "#E8D49A",
-              fontFamily: "sans-serif",
+              fontFamily: "Mulish",
               letterSpacing: "0.18em",
               textTransform: "uppercase",
             }}
@@ -105,6 +172,7 @@ export default async function BlogPostOpenGraphImage({
             style={{
               fontSize: titleFontSize,
               fontWeight: 700,
+              fontFamily: "Unna",
               lineHeight: 1.15,
               color: "#EEEDE5",
             }}
@@ -122,14 +190,20 @@ export default async function BlogPostOpenGraphImage({
             width: "100%",
             borderTop: "1px solid rgba(232, 212, 154, 0.25)",
             paddingTop: "28px",
-            fontFamily: "sans-serif",
+            fontFamily: "Mulish",
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "22px", fontWeight: 600, color: "#E8D49A" }}>
               {authorName}
             </div>
-            <div style={{ fontSize: "18px", color: "rgba(238, 237, 229, 0.72)" }}>
+            <div
+              style={{
+                fontSize: "18px",
+                fontWeight: 400,
+                color: "rgba(238, 237, 229, 0.72)",
+              }}
+            >
               {SITE_CONFIG.legalName} · {SITE_CONFIG.oab}
             </div>
           </div>
@@ -145,7 +219,7 @@ export default async function BlogPostOpenGraphImage({
               color: "#E8D49A",
               fontSize: "24px",
               fontWeight: 700,
-              fontFamily: "Georgia, serif",
+              fontFamily: "Unna",
             }}
           >
             EHS
@@ -155,6 +229,7 @@ export default async function BlogPostOpenGraphImage({
     ),
     {
       ...size,
+      ...(fonts.length > 0 ? { fonts } : {}),
     }
   );
 }

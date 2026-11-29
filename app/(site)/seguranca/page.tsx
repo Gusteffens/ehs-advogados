@@ -16,6 +16,7 @@ import { WhatsAppScamMockup } from "@/components/seguranca/whatsapp-scam-mockup"
 import { ScamAlertsAccordion } from "@/components/seguranca/scam-alerts-accordion";
 import { SCAM_ALERT_ITEMS } from "@/components/seguranca/scam-alerts-data";
 import { OfficialChannels } from "@/components/seguranca/official-channels";
+import { ChannelVerifier } from "@/components/seguranca/channel-verifier";
 import { SITE_CONFIG } from "@/lib/site-config";
 
 const pageTitle = "Cartilha de Segurança · Prevenção a Fraudes";
@@ -52,6 +53,7 @@ export const metadata: Metadata = {
 };
 
 const sectionNavLinks = [
+  { href: "#verificador", label: "Verificar contato" },
   { href: "#golpe", label: "Como funciona" },
   { href: "#sinais", label: "Sinais de alerta" },
   { href: "#nunca", label: "O que nunca fazer" },
@@ -254,10 +256,10 @@ export default function SegurancaPage() {
               {/* Hero CTAs */}
               <div className="flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center">
                 <a
-                  href="#canais"
+                  href="#verificador"
                   className="inline-flex h-13 items-center justify-center gap-2 rounded-xl bg-gold px-7 text-base font-semibold text-ink shadow-md transition-all duration-300 hover:bg-gold-dark hover:text-cream hover:shadow-lg no-underline"
                 >
-                  Ver canais oficiais
+                  Verificar telefone ou e-mail
                   <ArrowDown className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <a
@@ -301,6 +303,16 @@ export default function SegurancaPage() {
           </div>
         </Container>
       </nav>
+
+      {/* ── #verificador: Verificador Antifraude de Canais Oficiais ── */}
+      <section
+        id="verificador"
+        className="scroll-mt-24 bg-cream pt-12 pb-6 lg:pt-16 lg:pb-8"
+      >
+        <Container narrow>
+          <ChannelVerifier />
+        </Container>
+      </section>
 
       {/* ── #golpe: Como o golpe funciona ── */}
       <section id="golpe" className="scroll-mt-24 bg-cream py-16 lg:py-24">

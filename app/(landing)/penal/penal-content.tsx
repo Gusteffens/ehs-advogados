@@ -32,7 +32,10 @@ import {
   FaqAccordion,
   type FaqAccordionItem,
 } from "@/components/landing/faq-accordion";
-import { LandingLeadForm } from "@/components/landing/landing-lead-form";
+import {
+  LandingLeadForm,
+  type TriageStepConfig,
+} from "@/components/landing/landing-lead-form";
 import { SITE_CONFIG } from "@/lib/site-config";
 import { getConsentState } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
@@ -64,6 +67,32 @@ const urgencySignals = [
   "Intimações",
   "Investigações",
   "Processos",
+];
+
+const penalTriageSteps: readonly TriageStepConfig[] = [
+  {
+    id: "situacao",
+    question: "Qual é o tipo de situação?",
+    helper: "Selecione a opção mais próxima para direcionarmos seu atendimento com sigilo.",
+    summaryLabel: "Situação",
+    options: [
+      "Prisão em flagrante / urgência",
+      "Intimação ou inquérito policial",
+      "Processo criminal em andamento",
+      "Defesa preventiva / orientação",
+    ],
+  },
+  {
+    id: "urgencia",
+    question: "Qual o nível de urgência?",
+    helper: "Isso nos ajuda a priorizar o retorno conforme prazos e audiências.",
+    summaryLabel: "Nível de urgência",
+    options: [
+      "Urgente — preciso falar agora",
+      "Audiência ou prazo nos próximos dias",
+      "Quero agendar uma análise do caso",
+    ],
+  },
 ];
 
 const helpAreas = [
@@ -679,13 +708,18 @@ export default function PenalPageContent({ faqs }: PenalPageContentProps) {
                 <LandingLeadForm
                   sourcePage="/penal"
                   defaultSubject="Atendimento em Direito Penal"
+                  triageSteps={penalTriageSteps}
+                  triageSubjectPrefix="Direito Penal"
+                  triageStep3Title="Informe seus dados para contato sigiloso"
+                  triageStep3Helper="Sua triagem será registrada com sigilo e enviada diretamente para o nosso WhatsApp oficial."
                   nameLabel="Nome"
                   namePlaceholder="Como podemos chamar você?"
-                  phoneLabel="Telefone / WhatsApp"
+                  phoneLabel="WhatsApp / Telefone"
                   phonePlaceholder="(49) 99999-9999"
                   showEmailField
-                  messageLabel="Mensagem"
-                  messagePlaceholder="Descreva brevemente a situação, sem incluir documentos ou dados sensíveis."
+                  messageLabel="Breve relato"
+                  messagePlaceholder="Se desejar, adicione um breve contexto sem incluir documentos ou dados sensíveis."
+                  messageOptional
                   submitLabel="Enviar pelo WhatsApp"
                   submitVariant="secondary"
                   trackingPlacement="penal-whatsapp-form"

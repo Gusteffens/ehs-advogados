@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock,
   Compass,
+  Download,
   ExternalLink,
   Eye,
   FileEdit,
@@ -43,6 +44,20 @@ const RANGE_OPTIONS: Array<{ value: AnalyticsRange; label: string }> = [
   { value: "30d", label: "30 dias" },
   { value: "90d", label: "90 dias" },
 ];
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  // Protect Excel/Sheets from CSV formula injection
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+function toCsvRow(cells: Array<string | number | null | undefined>): string {
+  return cells.map(escapeCsvCell).join(",");
+}
 
 export function AnalyticsDashboard({
   initialData,
@@ -194,6 +209,85 @@ export function AnalyticsDashboard({
     );
   }, [data.topArticles, articleSearch]);
 
+  const handleExportCsv = () => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const rangeLabel =
+        RANGE_OPTIONS.find((opt) => opt.value === range)?.label ?? range;
+      const filename = `ehs-analytics-${range}-${today}.csv`;
+
+      const lines: string[] = [
+        toCsvRow([
+          "EHS Advogados — Relatório de Analytics Editorial",
+          `Período: ${rangeLabel}`,
+          `Gerado em: ${today}`,
+        ]),
+        "",
+        toCsvRow(["Resumo Executivo (KPIs)", "Valor"]),
+        toCsvRow(["Views Únicas", summary.uniqueViews]),
+        toCsvRow(["Impressões Brutas", summary.rawViews]),
+        toCsvRow(["Economia Anti-Inflação %", `${dedupSavings.filteredPct}%`]),
+        toCsvRow(["Tempo Médio", formatDuration(summary.avgReadTimeSec)]),
+        toCsvRow(["Taxa de Conclusão", `${Math.round(summary.completionRatePct)}%`]),
+        toCsvRow(["Cliques CTA", summary.ctaClicks]),
+        toCsvRow(["Compartilhamentos", summary.shareClicks]),
+        "",
+        toCsvRow(["Evolução Diária"]),
+        toCsvRow(["Data", "Views Únicas", "Impressões Brutas", "Cliques CTA"]),
+        ...data.timeseries.map((point) =>
+          toCsvRow([
+            point.date,
+            point.uniqueViews,
+            point.rawViews,
+            point.ctaClicks,
+          ])
+        ),
+        "",
+        toCsvRow(["Desempenho por Artigo"]),
+        toCsvRow([
+          "Artigo",
+          "Categoria",
+          "Views Únicas",
+          "Impressões Brutas",
+          "Tempo Médio",
+          "Conclusão %",
+          "Shares",
+          "CTAs",
+        ]),
+        ...data.topArticles.map((article) =>
+          toCsvRow([
+            article.title,
+            article.categoryName ?? "Sem categoria",
+            article.uniqueViews,
+            article.rawViews,
+            formatDuration(article.avgReadTimeSec),
+            `${Math.round(article.completionRatePct)}%`,
+            article.shareClicks,
+            article.ctaClicks,
+          ])
+        ),
+      ];
+
+      const csvContent = `\uFEFF${lines.join("\r\n")}`;
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      toast.success(
+        "Relatório exportado",
+        `Arquivo ${filename} baixado com sucesso.`
+      );
+    } catch (err: unknown) {
+      toast.error("Erro ao exportar CSV", getErrorMessage(err));
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header + Range Switcher */}
@@ -210,8 +304,8 @@ export function AnalyticsDashboard({
           </p>
         </div>
 
-        {/* Range Switcher */}
-        <div className="flex items-center gap-2 self-start md:self-auto">
+        {/* Range Switcher + CSV Export */}
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
           {isLoadingRange && (
             <Loader2 className="h-4 w-4 animate-spin text-gold-dark" />
           )}
@@ -240,6 +334,17 @@ export function AnalyticsDashboard({
               );
             })}
           </div>
+
+          <button
+            type="button"
+            disabled={isLoadingRange}
+            onClick={handleExportCsv}
+            title="Baixar relatório completo em CSV (UTF-8 compatível com Excel)"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink shadow-xs transition-all hover:border-gold-dark/70 hover:bg-cream hover:text-primary cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <Download className="h-3.5 w-3.5 text-gold-dark" />
+            Exportar CSV
+          </button>
         </div>
       </header>
 

@@ -235,6 +235,7 @@ export function LogoutActionButton({
     } catch {
       // Redirect even if network fails
     } finally {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Full navigation required after auth cookie mutation
       window.location.assign("/sign-in");
     }
   };
