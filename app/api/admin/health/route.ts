@@ -197,9 +197,20 @@ export async function GET() {
     });
   }
 
-  // 2. Upstash Redis
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // 2. Upstash Redis (supports both UPSTASH_REDIS_REST_* and Vercel Marketplace KV_REST_API_*)
+  const redisUrl =
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.KV_REST_API_URL?.trim();
+  const redisToken =
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.KV_REST_API_TOKEN?.trim();
+  const redisEnvPrefix =
+    process.env.UPSTASH_REDIS_REST_URL?.trim()
+      ? "UPSTASH_REDIS_REST_*"
+      : process.env.KV_REST_API_URL?.trim()
+        ? "KV_REST_API_*"
+        : null;
+
   if (!redisUrl || !redisToken) {
     checks.push({
       id: "upstash",
@@ -208,8 +219,8 @@ export async function GET() {
       status: "warning",
       summary: "Variáveis de ambiente ausentes (rate limit/dedup em modo fallback)",
       details: [
-        `UPSTASH_REDIS_REST_URL: ${redisUrl ? "definida" : "ausente"}`,
-        `UPSTASH_REDIS_REST_TOKEN: ${redisToken ? "definida" : "ausente"}`,
+        `URL (UPSTASH_REDIS_REST_URL / KV_REST_API_URL): ${redisUrl ? "definida" : "ausente"}`,
+        `Token (UPSTASH_REDIS_REST_TOKEN / KV_REST_API_TOKEN): ${redisToken ? "definido" : "ausente"}`,
       ],
     });
   } else {
@@ -225,8 +236,9 @@ export async function GET() {
         status: pong === "PONG" ? "ok" : "warning",
         summary: pong === "PONG" ? "Conectado e respondendo (PONG)" : `Resposta inesperada: ${String(pong)}`,
         details: [
-          "Rate limiting de contato e ações admin ativo",
-          "Deduplicação rápida de views de artigos ativa",
+          `Credenciais via ${redisEnvPrefix ?? "ambiente"}`,
+          "Rate limiting de login, contato, uploads e ações admin ativo",
+          "Cache de sessão e deduplicação rápida de views ativos",
         ],
         latencyMs,
       });

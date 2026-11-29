@@ -7,15 +7,29 @@ let contactRatelimitInstance: Ratelimit | null = null;
 let blogActionRatelimitInstance: Ratelimit | null = null;
 let analyticsCollectRatelimitInstance: Ratelimit | null = null;
 
-function getRedis(): Redis | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+function getRedisConfig(): { url: string; token: string; source: "UPSTASH" | "KV" } | null {
+  const upstashUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (upstashUrl && upstashToken) {
+    return { url: upstashUrl, token: upstashToken, source: "UPSTASH" };
+  }
 
-  if (!url || !token) {
+  const kvUrl = process.env.KV_REST_API_URL?.trim();
+  const kvToken = process.env.KV_REST_API_TOKEN?.trim();
+  if (kvUrl && kvToken) {
+    return { url: kvUrl, token: kvToken, source: "KV" };
+  }
+
+  return null;
+}
+
+function getRedis(): Redis | null {
+  const config = getRedisConfig();
+  if (!config) {
     return null;
   }
 
-  redisInstance ??= new Redis({ url, token });
+  redisInstance ??= new Redis({ url: config.url, token: config.token });
   return redisInstance;
 }
 
