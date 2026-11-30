@@ -15,8 +15,8 @@ import {
 import { WhatsAppLink } from "@/components/tracking/whatsapp-link";
 import { SITE_CONFIG } from "@/lib/site-config";
 
-const OFFICIAL_OFFICE_PHONE_DISPLAY = "(49) 98848-6988";
-const OFFICIAL_OFFICE_PHONE_HREF = "tel:+5549988486988";
+const OFFICIAL_OFFICE_PHONE_DISPLAY = "(49) 98400-1053";
+const OFFICIAL_OFFICE_PHONE_HREF = SITE_CONFIG.contact.phone;
 
 interface ChannelCardData {
   id: string;

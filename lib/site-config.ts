@@ -32,7 +32,7 @@ const siteUrl = (
 ).replace(/\/+$/, "");
 
 const whatsappNumber = "5549984001053";
-const secondaryPhoneNumber = "5549988486988";
+const secondaryPhoneNumber = "5549984001053";
 
 export const SITE_CONFIG = {
   url: siteUrl,
@@ -57,7 +57,7 @@ export const SITE_CONFIG = {
     whatsappDisplay: "+55 (49) 98400-1053",
     phone: `tel:+${whatsappNumber}`,
     secondaryPhone: `tel:+${secondaryPhoneNumber}`,
-    secondaryPhoneDisplay: "(49) 98848-6988",
+    secondaryPhoneDisplay: "+55 (49) 98400-1053",
     officeHours: "Segunda a sexta, das 8h às 18h",
     email: "ehs.escritorio@gmail.com",
     instagram: "https://www.instagram.com/ehs.adv/",

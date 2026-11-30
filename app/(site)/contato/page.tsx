@@ -153,14 +153,14 @@ export default function ContatoPage() {
                       </div>
                     </div>
 
-                    {/* Telefones */}
+                    {/* Telefone / WhatsApp */}
                     <div className="flex items-start gap-3.5">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold/10 text-gold">
                         <Phone className="h-4 w-4" aria-hidden="true" />
                       </div>
                       <div>
                         <p className="text-[0.7rem] font-semibold uppercase tracking-wider text-gold/90 mb-0.5">
-                          Telefones
+                          Telefone / WhatsApp
                         </p>
                         <p className="text-cream/90">
                           <a
@@ -168,15 +168,6 @@ export default function ContatoPage() {
                             className="hover:text-gold transition-colors no-underline text-cream/90"
                           >
                             {SITE_CONFIG.contact.whatsappDisplay}
-                          </a>
-                        </p>
-                        <p className="text-cream/75 text-xs mt-0.5">
-                          Secundário:{" "}
-                          <a
-                            href={SITE_CONFIG.contact.secondaryPhone}
-                            className="hover:text-gold transition-colors no-underline text-cream/85"
-                          >
-                            {SITE_CONFIG.contact.secondaryPhoneDisplay}
                           </a>
                         </p>
                       </div>

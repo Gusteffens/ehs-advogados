@@ -75,9 +75,21 @@ function buildOfficialPhones(): OfficialPhoneEntry[] {
   const addPhone = (raw: string | undefined, label: string, display: string) => {
     if (!raw) return;
     const normalized = normalizeBrazilPhone(raw);
-    if (!normalized || seen.has(normalized)) return;
-    seen.add(normalized);
-    entries.push({ normalized, label, display });
+    if (!normalized) return;
+
+    const variants = [normalized];
+    // Celular BR com 11 dígitos (DDD + 9 + 8 dígitos): aceitar também variante de 10 dígitos exibida pelo WhatsApp Business
+    if (normalized.length === 11 && normalized[2] === "9") {
+      variants.push(`${normalized.slice(0, 2)}${normalized.slice(3)}`);
+    } else if (normalized.length === 10 && /^[6-9]/.test(normalized[2] ?? "")) {
+      variants.push(`${normalized.slice(0, 2)}9${normalized.slice(2)}`);
+    }
+
+    for (const variant of variants) {
+      if (seen.has(variant)) continue;
+      seen.add(variant);
+      entries.push({ normalized: variant, label, display });
+    }
   };
 
   addPhone(
